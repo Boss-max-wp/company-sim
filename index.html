@@ -138,10 +138,10 @@ input[type=range]{width:100%;accent-color:var(--rose);min-height:44px}
 
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
-<script src="cases.js?v=1797568986"></script>
-<script src="office.js?v=1797568986"></script>
-<script src="hire.js?v=1797568986"></script>
-<script src="talk.js?v=1797568986"></script>
+<script src="cases.js?v=1797569705"></script>
+<script src="office.js?v=1797569705"></script>
+<script src="hire.js?v=1797569705"></script>
+<script src="talk.js?v=1797569705"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -180,7 +180,7 @@ const IND = {
 for (const k in IND) { const v = IND[k]; v.slots = { cafe: 5, tea: 5, bento: 6, hair: 6, pet: 4, app: 10, saas: 10, ec: 10, media: 8, agent: 8, edu: 8 }[k] || 6; v.revBar = Math.min(1.5e6, Math.max(3e5, Math.round(v.mkt * v.price * .03 / 10000) * 10000)); const r = v.rent / (v.per * .8 * (v.price - v.cost)); v.diff = r < .5 ? 1 : r < 1 ? 2 : 3; }
 const ROLE = { ops: '營運', sales: '業務', fin: '財務', eng: '工程／系統' };
 const WANT = { 穩定: '想要穩定、準時發薪', 股份: '想要股份，一起做大', 成長: '想學東西、有舞台', 高薪: '看薪水說話' };
-const DIFS = [[0.7, '簡單', '對手溫和、本金多'], [1, '普通', '原本的難度'], [1.4, '困難', '鼎峰更兇、成本更高、壞事更多、本金少'], [1.8, '地獄', '鼎峰常常一個月出兩招、內鬼很多、市場很擠']];
+const DIFS = [[0.7, '簡單', '對手溫和、本金多'], [1, '普通', '原本的難度'], [1.4, '困難', '鼎峰更兇、成本更高、常有突發危機、本金少'], [1.8, '地獄', '鼎峰常常一個月出兩招、內鬼很多、市場很擠']];
 const DF = () => (S && S.dif) || 1;
 const COLORS = ['#ff8fa3', '#8f7aa8', '#7ee0b5', '#ffd27e', '#8ec5ff', '#f5a3ff', '#c9e27e'];
 
@@ -524,11 +524,13 @@ function boostOf(isUs, seg) {
   const arr = (isUs ? S.boosts : S.comp.boosts) || [], p = isUs ? POS[S.pos || 'none'] : POS[S.comp.pos || 'conv'];
   return arr.filter(b => b.until >= S.m && (b.seg === seg || b.seg === 'all')).reduce((t, b) => t * b.x, 1) * (p.b[seg] || 1);
 }
+const fairPr = o => 1.1 + Math.max(0, (o.qual || 50) - 55) / 100; // 品質越好，客人越能接受貴
 function segA(o, seg, kind) {
   const pr = o.price / basePrice(), cov = kind === 'us' ? brPower() : o.br, b = .3 + o.brand / 100, q = .4 + o.qual / 100, sys = kind === 'us' ? S.sys : 40;
   let a = seg === 'price' ? Math.sqrt(b * q) * Math.pow(cov, .6) / Math.pow(pr, 3.5)
     : seg === 'quality' ? Math.pow(b, 1.3) * Math.pow(q, 1.6) * Math.pow(cov, .5) / pr
     : Math.pow(b * q, .7) * cov * (1 + sys / 200) / Math.pow(pr, 1.8);
+  if (kind !== 'ref') a *= Math.exp(-Math.max(0, pr - fairPr(o)) * (seg === 'quality' ? 3.5 : 2.5));
   return kind === 'ref' ? a : a * boostOf(kind === 'us', seg);
 }
 function segShares() {
@@ -1627,15 +1629,29 @@ const INV = {
   dingfeng: { n: '鼎峰集團', min: 2e7, max: 5e7, bias: 1.6, floor: 0 },
   pe: { n: '環宇私募基金', min: 1e8, max: 1e9, bias: 1.15, floor: 0 }
 };
+const seaRev = () => lastRev() / (I().sea[(S.m + 11) % 12] || 1);
+// 投資人會看你是不是快倒了。回傳 { no: 拒絕的話, x: 估值打幾折, t: 提醒 }
+function invSee(k) {
+  const last = (S.deals || []).filter(d => d.k === k).pop(), rw = runway();
+  if (last && S.m - last.m < 9) return { no: `「上一筆錢才給你 ${S.m - last.m} 個月，先做出成績再說。」（${dateStr(last.m + 9)}之後才能再談）` };
+  if (last && seaRev() < last.rev * 1.2) return { no: '「上次投資到現在，營收沒有明顯變多。我不會再加碼。」' };
+  if (k === 'dingfeng') return { x: 1 };
+  if (S.cash < 0 || (S.hist.length && rw < 2)) return { no: '「你的錢撐不到兩個月了。我投的是會成長的公司，不是來救火的。」' };
+  if (S.hist.length && rw < 5) return { x: .5, t: '他看得出你快沒錢了，估值只給一半。趁公司有賺錢時來談，條件會好很多。' };
+  if (S.hist.length && rw !== Infinity) return { x: .75, t: '公司還在賠錢，他會把估值壓低。' };
+  return { x: S.hist.length ? 1 : .7, t: S.hist.length ? '' : '公司還沒有任何成績，他只能看人，估值會比較低。' };
+}
 let invQ = null;
 function invUI(k, ready) {
   const v = INV[k];
   if (k === 'pe' && valuation() < 5e8) return msg('環宇私募基金', '「公司估值到 5 億再來找我們。」');
   if (k === 'vc' && lastRev() < I().revBar) return showModal(`<h2>遠望創投</h2><p>「你們的月營收還不到 ${fm(I().revBar)}，等做到了再來找我。」</p><button class="p" data-close>好</button>`);
   if (S.flags['met_' + k] === S.m && !ready) return showModal(`<h2>${v.n}</h2><p>「這個月已經談過了，下個月再說吧。」</p><button class="p" data-close>好</button>`);
-  if (!ready) return showModal(`${window.TALK.head(OF, window.TALK.room(k), window.TALK.inv(OF, k), '', k === 'angel' ? '「坐，我投的是人。」' : k === 'vc' ? '「我有四十分鐘，開始吧。」' : k === 'dingfeng' ? '「久仰久仰！我們很欣賞你。」' : '「我們只看數字。」')}<p>對方會先問你公司的數字，再談錢和股份。<b>記得自己的數字，也不要吹牛。</b></p><p class="mut" style="font-size:14px">${k === 'angel' ? '100～300 萬，看人投資。' : k === 'vc' ? '1000～3000 萬，會要一席董事。' : k === 'dingfeng' ? '錢很多、估值很高，合約有 40 頁。' : '1 億起，很嚴格。'}一個月只能談一次。</p><button class="p" data-invgo="${k}">開始談（10 小時、1 個決策點）</button> <button data-close>還沒準備好</button>`);
+  const see = invSee(k);
+  if (!ready && see.no) return showModal(`${window.TALK.head(OF, window.TALK.room(k), window.TALK.inv(OF, k), 'away', see.no)}<h2>${v.n}不談</h2><p class="mut">投資人喜歡錦上添花，不喜歡雪中送炭。</p><button class="p" data-close>好</button>`);
+  if (!ready) return showModal(`${window.TALK.head(OF, window.TALK.room(k), window.TALK.inv(OF, k), '', k === 'angel' ? '「坐，我投的是人。」' : k === 'vc' ? '「我有四十分鐘，開始吧。」' : k === 'dingfeng' ? '「久仰久仰！我們很欣賞你。」' : '「我們只看數字。」')}<p>對方會先問你公司的數字，再談錢和股份。<b>記得自己的數字，也不要吹牛。</b></p><p class="mut" style="font-size:14px">${k === 'angel' ? '100～300 萬，看人投資。' : k === 'vc' ? '1000～3000 萬，會要一席董事。' : k === 'dingfeng' ? '錢很多、估值很高，合約有 40 頁。' : '1 億起，很嚴格。'}一個月只能談一次。${k === 'dingfeng' ? '' : '拿了錢，半年後他會來看營收有沒有成長兩成。'}</p>${see.t ? `<p class="r" style="font-size:15px">${see.t}</p>` : ''}<button class="p" data-invgo="${k}">開始談（10 小時、1 個決策點）</button> <button data-close>還沒準備好</button>`);
   invCur = k;
-  const est = valuation() * v.bias, hasFin = S.staff.some(e => e.role === 'fin' && effSk(e) >= 7) || S.me.learn.fin;
+  const est = valuation() * v.bias * (see.x || 1), hasFin = S.staff.some(e => e.role === 'fin' && effSk(e) >= 7) || S.me.learn.fin;
   showModal(`${window.TALK.head(OF, window.TALK.room(k), window.TALK.inv(OF, k), invQ.m, invQ.say)}<h2>你想怎麼開？</h2>
     <label for="iAmt">要多少錢：<b id="iAmtV"></b></label><input type="range" id="iAmt" min="${v.min}" max="${Math.max(v.max, Math.round(valuation() * .5 / v.min) * v.min)}" step="${v.min / 10}" value="${v.min}">
     <label for="iEq">出讓多少股份：<b id="iEqV"></b></label><input type="range" id="iEq" min="0.5" max="49" step="0.5" value="15">
@@ -1649,14 +1665,15 @@ function updInv() { const a = +$('#iAmt').value, q = +$('#iEq').value; $('#iAmtV
 function pitch(k) {
   const v = INV[k], a = +$('#iAmt').value, q = +$('#iEq').value, pre = a / (q / 100) - a;
   if (!invQ || invQ.k !== k) return;
-  NEG = { k, a, q, est: Math.max(valuation(), v.floor) * v.bias * (S.me.learn.emba ? 1.1 : 1) * R(.85, 1.15) * invQ.mul, pat: invQ.pat, used: {} };
+  NEG = { k, a, q, est: Math.max(valuation(), v.floor) * v.bias * (S.me.learn.emba ? 1.1 : 1) * R(.85, 1.15) * invQ.mul * (invSee(k).x || 1), pat: invQ.pat, used: {} };
   invQ = null;
   negStep();
 }
+function dealDone(k, a) { (S.deals = S.deals || []).push({ k, m: S.m, a, rev: seaRev() }); if (k !== 'dingfeng') S.sched.push({ m: S.m + 6, ev: 'kpi', k, a, rev: seaRev() }); }
 function invDeal(k, a, q, say) {
   const v = INV[k], pre = a / (q / 100) - a;
   {
-    S.cash += a; dilute(v.n, q, 'inv');
+    dealDone(k, a); S.cash += a; dilute(v.n, q, 'inv');
     addLog(`${v.n} 投資 ${fm(a)}，拿走 ${q}% 股份，估值 ${fm(pre + a)}。`);
     if (k === 'vc') S.flags.board = 1;
     if (k === 'dingfeng') { S.flags.dfInv = 1; S.sched.push({ m: S.m + RI(4, 6), ev: 'dfDilute' }); S.comp.agg = cl(S.comp.agg - 20, 0, 100); }
@@ -1737,7 +1754,27 @@ const EV = [
       { t: '不賣，繼續打', d: '', f: () => { s.comp.agg += 15; return '你拒絕了。對方說得對不對，要看你的現金。'; } }
     ] }; } }
 ];
+const CRIS = [
+  ['客人受傷，要求賠償', '一位客人在你們這裡受傷，家屬帶著律師來，媒體也在問。', '私下和解', '上法院，證明不是我們的錯', '法官認為你們已經盡到責任，只要付律師費。', '法官判你們輸，賠得更多，新聞又播了一次。'],
+  ['主要設備全部壞掉', '最重要的設備同一週壞了，師傅說是用太兇又沒保養。沒有它，生意做不下去。', '全部換新的', '先修，賭它還能撐', '師傅換了幾個零件，居然又動了。', '撐了兩週又壞，最後還是全部買新的，還多停工好幾天。'],
+  ['最大的供應商倒了', '你已經付了訂金，供應商卻連夜搬走，貨也沒有了。', '馬上找別家，用現貨價買', '先找到他，把訂金要回來', '你在他親戚家找到人，拿回大部分的訂金。', '人找不到，又拖了兩週，只好用更貴的價錢補貨。'],
+  ['客人資料外洩', '幾千筆客人的電話流到詐騙集團手上，很多人收到假訊息，要你們負責。', '公開道歉，一個一個補償', '說是對方的問題，先不賠', '查出來真的是外包廠商的漏洞，他們負擔大部分。', '主管機關查出是你們沒有設密碼，罰得更重。'],
+  ['房東把房子賣了', '新屋主下個月就要收回去。你要搬家、重新裝潢，還要付違約的押金。', '趕快搬，花錢趕工', '跟新屋主談，請他讓你留下', '新屋主喜歡你的店，只加了一點租金。', '談了三週他不肯，最後更趕，花了更多錢。']
+];
+function crisis() {
+  S.crisM = S.m; S.crisU = (S.crisU || []).length >= CRIS.length ? [] : (S.crisU || []); const k = CRIS.map((_, i) => i).filter(i => !S.crisU.includes(i)), i = k[RI(0, k.length - 1)], c = CRIS[i]; S.crisU.push(i);
+  const amt = Math.round(Math.max(fixedCost(), lastRev() * .35) * (.5 + DF() * .7) * R(.8, 1.25) / 1e4) * 1e4, loan = Math.round(amt * .9 / 1e4) * 1e4;
+  return { t: '突發危機：' + c[0], b: `${c[1]}大概要花 ${fm(amt)}，公司現在有 ${fm(S.cash)}。`, c: [
+    { t: c[2], d: `付 ${fm(amt)}`, f: () => { S.cash -= amt; return S.cash < 0 ? '錢付了，公司現金也變成負的。下個月再補不回來，公司就倒了。' : S.cash < fixedCost() * 2 ? '事情解決了，但手上的錢撐不到兩個月。以後賺錢時，先留三個月的開銷再擴張。' : '花了一大筆，但公司有預備金，還撐得住。'; } },
+    { t: '分一年慢慢付', d: `先付 ${fm(amt - loan)}，之後每月付 ${fm(loan / 12)}，月息 1.2%`, f: () => { S.cash -= amt - loan; S.debts.push({ n: c[0], amt: loan, rate: .012, pay: Math.ceil(loan / 12) }); return '壓力分散了，但接下來一年，每個月都要多一筆開銷。'; } },
+    { t: c[3], d: '成功率大約四成五，輸了要付 1.5 倍', f: () => { if (Math.random() < .45) { S.cash -= Math.round(amt * .25); return c[4]; } S.cash -= Math.round(amt * 1.5); S.brand = cl(S.brand - 5, 0, 100); return c[5]; } }] };
+}
 const SCHED = {
+  kpi(x) { const n = INV[x.k].n, now = seaRev(); if (!S.holders.some(h => h.n === n && h.p > .01)) return null;
+    if (now >= x.rev * 1.2 && now > 0) { S.brand = cl(S.brand + 3, 0, 100); addLog(`${n}來看成績，營收有成長兩成以上，他很滿意，還幫你介紹客人。`); return null; }
+    const back = Math.round(x.a * .3 / 1e4) * 1e4; return { t: `${n}來看成績了`, b: `半年前說好營收要成長兩成，現在沒有做到。（投資時每月約 ${fm(x.rev)}，現在約 ${fm(now)}）他翻開合約，要你負責。`, c: [
+    { t: '再給他 6% 股份', d: `你現在有 ${founderP().toFixed(1)}%`, f: () => { dilute(n, 6, 'inv'); return `${n}又多拿了 6%。你的股份剩 ${founderP().toFixed(1)}%。`; } },
+    { t: `退他 ${fm(back)}`, d: `公司現金 ${fm(S.cash)}`, f: () => { S.cash -= back; return '錢退回去了，他沒有再多說什麼。'; } }] }; },
   debtHelp(x) { const e = findP(x.id); if (!e || !S.staff.includes(e)) return null; return { t: `${e.n} 家裡的債`, b: `${e.n} 的爸爸欠的錢到期了，債主到公司樓下等她。她說要先請假處理。`, c: [
     { t: '公司先借她 50 萬，從薪水慢慢扣', d: '', f: () => { S.cash -= 500000; e.loy = 100; e.saved = 1; return `${e.n} 紅著眼說謝謝。之後公司遇到困難，她一定會挺你。`; } },
     { t: '讓她請假，公事公辦', d: '', f: () => { e.loy -= 10; return `${e.n} 自己處理了，沒說什麼。`; } }] }; },
@@ -2170,6 +2207,7 @@ function nextMonth() {
   for (const x of S.sched.filter(x => x.m <= S.m)) { const ev = SCHED[x.ev](x); if (ev) evQueue.push(ev); }
   S.sched = S.sched.filter(x => x.m > S.m);
   if (S.flags.tenderOn && !S.sched.some(x => x.ev === 'tenderEnd')) S.flags.tenderOn = 0;
+  if (S.m >= 8 && !S.integ && S.m - (S.crisM == null ? 2 : S.crisM) >= 5 && Math.random() < .11 + DF() * .07) evQueue.push(crisis());
   S.cool = S.cool || {};
   const n = Math.random() < .85 ? (Math.random() < .35 * DF() ? 2 : 1) : 0;
   for (let k = 0; k < n; k++) {
