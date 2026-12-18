@@ -26,7 +26,8 @@ const bye=(t='先這樣')=>`<button data-close>${t}</button>`;
 // 給其他畫面用的上半部
 const head=(g,kind,p,m,a,act,y)=>{G=g;return scene(kind,[{p,m}])+you(y)+(a||act?say(a,act):'')};
 const inv=(g,k)=>{G=g;return WHO[k]};
-function show(kind,p,m,y,a,act,body){C&&(C.p=p);G.showModal(head(G,kind,p,m,a,act,y)+(kind==='my'?her(p,body):body))}
+const dq=(t,h)=>{const e=C&&C.e;return e&&e.riv&&G.S.pvp?String(t||'').replace(/鼎峰/g,h?E(G.S.pvp.rc):G.S.pvp.rc):t};
+function show(kind,p,m,y,a,act,body){y=dq(y);a=dq(a);act=dq(act);body=dq(body,1);C&&(C.p=p);G.showModal(head(G,kind,p,m,a,act,y)+(kind==='my'?her(p,body):body))}
 
 // ── 一對一 ──
 const TOP=[['work','工作最近還順利嗎？'],['home','家裡都還好嗎？'],['mate','同事之間最近怎麼樣？'],['out','有別家公司在找你嗎？'],['praise','你上個月做得很好，我有看到。'],['future','你之後想往哪裡走？'],['mole','你是不是在幫鼎峰做事？']];
@@ -46,9 +47,9 @@ function top(k){const{e}=C,S=G.S,T=ta(e),lo=e.hon<=4;if(C.used.includes(k)||C.le
 function confess(e){const T=ta(e);C={k:'conf',e};show('my',e,'down','你是不是在幫鼎峰做事？',e.desperate||e.secret?'「……對。我家裡真的需要錢，他們說只是看看班表。對不起。」':'「……他們每個月給我兩萬，我想說只是幾張表，沒有那麼嚴重。」',`${T}不敢看你。`,
  ch('cf','給一次機會，幫他度過難關','花 10 萬。願意原諒的人，會變得很忠誠',{i:'help',dis:G.S.cash<1e5})+ch('cf','請他反過來給鼎峰假消息','鼎峰會被騙，但他可能做不好被發現',{i:'spy'})+ch('cf','請他今天就離開','',{i:'out'}))}
 function conf(i){const{e}=C,S=G.S,T=ta(e);let a,act,m;
- if(i==='out'){G.fireOut(e,2,false);G.addLog(`${e.n} 承認幫鼎峰做事，你請${T}離開了。`);G.save();return show('my',e,'down','東西收一收，今天就到這裡。','「我知道了。」',`${T}把識別證放在桌上。其他人知道界線在哪裡了。`,bye('關上門'))}
- if(i==='help'){S.cash-=1e5;e.bribed=0;e.exposed=0;e.safe=1;e.loy=cl(e.loy+35,0,100);a='「你還願意相信我……我不會再讓你失望。」';act=`${T}當場把對方的號碼封鎖了。`;m='smile';G.addLog(`原諒了 ${e.n}，${T}不再幫鼎峰做事。`)}
- else if(rnd()<.45+e.sk*.03){e.bribed=0;e.exposed=0;e.safe=1;e.loy=cl(e.loy+10,0,100);S.comp.brand=cl(S.comp.brand-6,0,100);S.comp.qual=cl(S.comp.qual-4,0,100);a='「他們信了。照我給的假資料，把錢花在錯的地方。」';act='兩個禮拜後，鼎峰推了一個沒有人要買的方案。';m='proud';G.addLog(`${e.n} 給了鼎峰假消息，鼎峰做錯決定。`)}
+ if(i==='out'){G.fireOut(e,2,false);G.addLog(dq(`${e.n} 承認幫鼎峰做事，你請${T}離開了。`));G.save();return show('my',e,'down','東西收一收，今天就到這裡。','「我知道了。」',`${T}把識別證放在桌上。其他人知道界線在哪裡了。`,bye('關上門'))}
+ if(i==='help'){S.cash-=1e5;e.bribed=0;e.exposed=0;e.safe=1;e.loy=cl(e.loy+35,0,100);a='「你還願意相信我……我不會再讓你失望。」';act=`${T}當場把對方的號碼封鎖了。`;m='smile';G.addLog(dq(`原諒了 ${e.n}，${T}不再幫鼎峰做事。`))}
+ else if(rnd()<.45+e.sk*.03){e.bribed=0;e.exposed=0;e.safe=1;e.loy=cl(e.loy+10,0,100);S.comp.brand=cl(S.comp.brand-6,0,100);S.comp.qual=cl(S.comp.qual-4,0,100);a='「他們信了。照我給的假資料，把錢花在錯的地方。」';act='兩個禮拜後，鼎峰推了一個沒有人要買的方案。';m='proud';if(e.riv&&S.pvp)S.pvp.ac.push({k:'fake'});G.addLog(dq(`${e.n} 給了鼎峰假消息，鼎峰做錯決定。`))}
  else{e.bribed=0;e.exposed=0;S.comp.agg=cl(S.comp.agg+12,0,100);G.quit(e);a='「他們發現了……我沒辦法再待在這裡。」';act='鼎峰很生氣，對你的敵意變高了。';m='nerv'}
  G.save();show('my',e,m,i==='help'?'我知道你有難處，先把事情處理好。':'那你就照我說的，把這份資料給他們。',a,act,bye())}
 
