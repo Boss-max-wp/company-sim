@@ -138,10 +138,10 @@ input[type=range]{width:100%;accent-color:var(--rose);min-height:44px}
 
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
-<script src="cases.js?v=1797568835"></script>
-<script src="office.js?v=1797568835"></script>
-<script src="hire.js?v=1797568835"></script>
-<script src="talk.js?v=1797568835"></script>
+<script src="cases.js?v=1797568875"></script>
+<script src="office.js?v=1797568875"></script>
+<script src="hire.js?v=1797568875"></script>
+<script src="talk.js?v=1797568875"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -213,7 +213,7 @@ async function saveMove() {
     <h3 style="margin-top:14px">貼上帶來的存檔</h3><textarea id="svIn" rows="3" aria-label="貼上存檔代碼" placeholder="貼在這裡"></textarea><p id="svErr" class="b" style="font-size:15px;margin:4px 0"></p>${code ? '<p class="mut" style="font-size:14px">讀取後，這裡現在這局會被蓋掉。</p>' : ''}<div class="row"><button class="p" id="svLoad">讀取這個存檔</button><button id="svX">關閉</button></div>`);
   if (code) { $('#svOut').value = code; $('#svCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); } catch (e) { $('#svOut').select(); document.execCommand('copy'); } $('#svOk').textContent = '複製好了'; }; }
   $('#svX').onclick = () => $('#modal').classList.remove('on');
-  $('#svLoad').onclick = async () => { try { const t = await unpack($('#svIn').value), o = JSON.parse(t); if (!o || !o.ind || !IND[o.ind] || !Array.isArray(o.staff)) throw 0; localStorage.setItem(SAVE, t); location.reload(); } catch (e) { $('#svErr').textContent = '這串代碼讀不出來。請確認有整段複製，沒有少字。'; } };
+  $('#svLoad').onclick = async () => { try { const t = await unpack($('#svIn').value), o = JSON.parse(t); if (!o || !o.ind || !IND[o.ind] || !Array.isArray(o.staff)) throw 0; localStorage.setItem(SAVE, t); S = o; S.tab = 'office'; $('#modal').classList.remove('on'); enter(); window.scrollTo(0, 0); } catch (e) { $('#svErr').textContent = '這串代碼讀不出來。請確認有整段複製，沒有少字。'; } };
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-savemove]')) saveMove(); });
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch (e) { return null; } };
